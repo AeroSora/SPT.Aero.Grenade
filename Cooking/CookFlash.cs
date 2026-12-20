@@ -7,6 +7,17 @@ using UnityEngine.UI;
 
 namespace Aero.Grenade
 {
+    /// <summary>
+    /// Cook indicator #2: a clean screen flash that reuses the SPRITE of EFT's weapon-malfunction
+    /// corner glow (<see cref="BattleUIMalfunctionGlow"/>) — the red (Examined) / green (Repaired)
+    /// corner image — but drives the alpha with our OWN single-pulse envelope.
+    ///
+    /// Why not call <c>ShowGlow</c>: it plays the native malfunction AnimationCurve, which is a
+    /// multi-pulse ~1–2 s animation. Retriggering it every second (Timer mode) means it never
+    /// finishes → continuous flashing, and a single call already pulses several times. We want one
+    /// crisp blink per call, so we replicate ShowGlow's image manipulation (enable + set sprite +
+    /// white tint with alpha) but with a controlled sin envelope of configurable duration.
+    /// </summary>
     public static class CookFlash
     {
         private static BattleUIMalfunctionGlow _comp;
@@ -16,6 +27,7 @@ namespace Aero.Grenade
         private static float _t;
         private static bool _active;
 
+        /// <summary>Begin one flash blink using the configured color.</summary>
         public static void Flash()
         {
             if (!Resolve()) { Diagnostics.Verbose("Cook flash: glow image not found."); return; }
@@ -29,6 +41,7 @@ namespace Aero.Grenade
             _active = true;
         }
 
+        /// <summary>Per-frame: drive the single-pulse alpha envelope. Called from Plugin.Update.</summary>
         public static void Tick()
         {
             if (!_active) return;
@@ -38,10 +51,12 @@ namespace Aero.Grenade
             float dur = GrenadeTuning.CookFlashDuration;
             if (_t >= dur) { SetAlpha(0f); _img.enabled = false; _active = false; return; }
 
+            // 0 → 1 → 0 over the duration; peak scaled by intensity.
             float e = Mathf.Sin(Mathf.PI * (_t / dur)) * GrenadeTuning.CookFlashIntensity;
             SetAlpha(Mathf.Clamp01(e));
         }
 
+        /// <summary>Stop any in-progress flash (called when cooking ends).</summary>
         public static void Reset()
         {
             if (_img != null) { SetAlpha(0f); _img.enabled = false; }
@@ -51,6 +66,7 @@ namespace Aero.Grenade
 
         private static void SetAlpha(float a)
         {
+            // Match ShowGlow: white tint, sprite carries the red/green color, alpha = our envelope.
             _img.color = new Color(1f, 1f, 1f, a);
         }
 
@@ -69,6 +85,7 @@ namespace Aero.Grenade
             return _img != null;
         }
 
+        /// <summary>Pull the per-type glow sprites out of the component's serialized GlowParams[].</summary>
         private static void ExtractSprites()
         {
             try

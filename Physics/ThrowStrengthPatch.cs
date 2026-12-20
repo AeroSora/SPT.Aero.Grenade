@@ -3,6 +3,11 @@ using HarmonyLib;
 
 namespace Aero.Grenade.Patches
 {
+    /// <summary>
+    /// Throw strength: scales the local player's throw force in BaseGrenadeHandsController.ThrowGrenadeInner (4.0
+    /// method_9), the single call every overhand and underhand throw goes through. Bots and other players throw as in
+    /// the game.
+    /// </summary>
     [HarmonyPatch(typeof(Player.BaseGrenadeHandsController), "ThrowGrenadeInner")]
     public static class ThrowStrengthPatch
     {

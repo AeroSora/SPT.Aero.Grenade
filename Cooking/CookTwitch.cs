@@ -3,6 +3,16 @@ using UnityEngine;
 
 namespace Aero.Grenade
 {
+    /// <summary>
+    /// Visual cook cue: a brief eased nudge of the viewmodel to a configurable end-point and
+    /// back. Driven by a 0→1→0 envelope (rise at "Twitch Speed", fall at "Twitch Damping"),
+    /// smoothstepped for ease. The resulting pos/rot offset is applied additively to the weapon
+    /// root by <see cref="Patches.CookTwitchPatch"/> — the same hook + additive strategy FPTweak
+    /// uses, so the two layer instead of fight.
+    ///
+    /// We cache the local player's ProceduralWeaponAnimation at trigger so the patch only nudges
+    /// THAT instance (observed players on Fika have their own PWA and must not twitch).
+    /// </summary>
     public static class CookTwitch
     {
         public static bool Active { get; private set; }
@@ -10,9 +20,10 @@ namespace Aero.Grenade
         public static Vector3 PosOffset { get; private set; }
         public static Quaternion RotOffset { get; private set; } = Quaternion.identity;
 
-        private static float _d;
+        private static float _d;       // 0..1 envelope position
         private static bool _rising;
 
+        /// <summary>Start the twitch on the given (local player's) weapon-animation instance.</summary>
         public static void Trigger(ProceduralWeaponAnimation pwa)
         {
             if (!Plugin.Cfg.CookTwitchEnabled.Value || pwa == null) return;
@@ -31,6 +42,7 @@ namespace Aero.Grenade
             RotOffset = Quaternion.identity;
         }
 
+        /// <summary>Advance the envelope. Called every frame from Plugin.Update.</summary>
         public static void Tick()
         {
             if (!Active) return;

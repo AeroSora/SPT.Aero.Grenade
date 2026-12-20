@@ -3,6 +3,11 @@ using Fika.Core.Networking.LiteNetLib.Utils;
 
 namespace Aero.Grenade.Fika
 {
+    /// <summary>
+    /// Carries one player's cook time to the authoritative host so the grenade it spawns gets the
+    /// right prewarm. Sent by the throwing client just before the throw; consumed on the host in
+    /// <see cref="FikaCookNetwork"/>'s SpawnGrenade prefix.
+    /// </summary>
     public struct CookPrewarmPacket : INetSerializable
     {
         public int NetId;

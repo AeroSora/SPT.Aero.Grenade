@@ -5,11 +5,23 @@ using UnityEngine;
 
 namespace Aero.Grenade
 {
+    /// <summary>
+    /// Audible cook cue. The grenade's weapon prefab carries a <see cref="BaseSoundPlayer"/>
+    /// whose <c>AdditionalSounds</c> list holds the real anim-event clips (Pin, Lever, Safety,
+    /// Fuse, Throw, …). We read those clips directly and play them through <c>BetterAudio</c>
+    /// so they (a) LAYER — each <c>PlayAtPoint</c> gets its own pooled source, unlike
+    /// <c>SoundEventHandler</c> which reuses one source and would cut earlier clips off — and
+    /// (b) route through the game mixer (respect the SFX volume slider).
+    ///
+    /// Reachable with zero reflection: <c>controller.ControllerGameObject</c> is public.
+    /// Names not present on a given grenade are simply skipped (no crash).
+    /// </summary>
     public static class CookCue
     {
         private const int ROLLOFF = 30;
-        private static GameObject _loggedFor;
+        private static GameObject _loggedFor;   // log available names once per grenade prefab (Verbose only)
 
+        /// <summary>Play the configured layered cook cue sound(s). Safe from any cook state.</summary>
         public static void Play(Player.GrenadeHandsController ctrl)
         {
             if (ctrl == null) return;
@@ -48,6 +60,7 @@ namespace Aero.Grenade
 
                 try
                 {
+                    // spatialize:false → 2D first-person cue; autoReleaseSource:true → fire-and-forget.
                     Singleton<BetterAudio>.Instance.PlayAtPoint(
                         pos, clip, BetterAudio.AudioSourceGroupType.Grenades, ROLLOFF,
                         elem.Volume * volMult, EOcclusionTest.None, null,
@@ -72,6 +85,8 @@ namespace Aero.Grenade
             return go != null ? go.GetComponent<BaseSoundPlayer>() : null;
         }
 
+        /// <summary>Verbose-only: dump the grenade's available sound event names once per prefab,
+        /// to confirm the names hold on SPT 4.x (and surface any new ones).</summary>
         private static void MaybeLogAvailable(Player.GrenadeHandsController ctrl, BaseSoundPlayer sp)
         {
             if (!Diagnostics.VerboseOn) return;

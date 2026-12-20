@@ -8,6 +8,20 @@ using UnityEngine;
 
 namespace Aero.Grenade
 {
+    /// <summary>
+    /// Thin wrapper over EFT's native grenade selection UI (EFT.UI.GrenadeSelector) so
+    /// we drive it with our tap/tap/hold scheme instead of vanilla hold+scroll:
+    ///   - Open()       → GrenadeSelector.ShowGrenades (the real EFT menu, grouped by
+    ///                    grenade type with counts, plus a trailing Cancel slot).
+    ///   - CycleNext()  → method_4() (Int32_0 + 1, highlight moves left→right; the last
+    ///                    index is the Cancel slot).
+    ///   - PickAndClose() → GetGrenade() (null if on Cancel) then Close().
+    ///
+    /// The selector is a UIInputNode (MonoBehaviour) that's inactive when hidden, so we
+    /// locate it with Resources.FindObjectsOfTypeAll and prefer the live scene instance.
+    /// We poll the G key via Input.GetKey, which is independent of EFT's input tree, so
+    /// driving the selector programmatically doesn't fight its own scroll/confirm input.
+    /// </summary>
     public static class GrenadeMenu
     {
         private static GrenadeSelector _selector;
@@ -29,7 +43,7 @@ namespace Aero.Grenade
             var all = Resources.FindObjectsOfTypeAll<GrenadeSelector>();
             if (all == null || all.Length == 0) return null;
             foreach (var s in all)
-                if (s != null && s.gameObject.scene.IsValid())
+                if (s != null && s.gameObject.scene.IsValid())  // a live scene instance, not a prefab asset
                     return s;
             return all[0];
         }
@@ -43,8 +57,16 @@ namespace Aero.Grenade
             }
         }
 
+        /// <summary>
+        /// Resolve + initialize the selector ahead of the first tap, once per raid. The
+        /// first ShowGrenades otherwise pays two one-time costs on the first tap (the lag +
+        /// no menu): finding the (inactive) selector, and GrenadeSelector building its
+        /// static grenade-template list (method_0, scans every item template). Doing both
+        /// at raid start makes the first real tap fast and reliable. Ticked from Plugin.Update.
+        /// </summary>
         public static void Prewarm()
         {
+            // Reset between raids so we re-resolve the fresh BattleUI instance.
             if (Singleton<GameWorld>.Instance?.MainPlayer == null)
             {
                 _warmed = false;
@@ -53,11 +75,11 @@ namespace Aero.Grenade
             }
             if (_warmed) return;
 
-            var sel = Selector;
-            if (sel == null) return;
+            var sel = Selector;          // FindObjectsOfTypeAll (the heavy lookup), now off the hot path
+            if (sel == null) return;     // BattleUI not up yet — retry next frame
             try
             {
-                sel.GetSortedGrenadeTemplateIds();
+                sel.GetSortedGrenadeTemplateIds();          // build the static grenade-template list ahead of time
                 _warmed = true;
                 Diagnostics.Verbose("Grenade menu pre-warmed.");
             }
@@ -67,6 +89,7 @@ namespace Aero.Grenade
             }
         }
 
+        /// <summary>Open EFT's native grenade menu centered on screen. Returns false if unavailable.</summary>
         public static bool Open(Player player)
         {
             var sel = Selector;
@@ -75,11 +98,13 @@ namespace Aero.Grenade
             var inv = player.InventoryController;
             if (inv == null) return false;
 
+            // Center + configurable offset (Y inverted so +Y reads as "up").
             var pos = new Vector2(
                 Screen.width * 0.5f + Plugin.Cfg.MenuOffsetX.Value,
                 Screen.height * 0.5f - Plugin.Cfg.MenuOffsetY.Value);
             try
             {
+                // priorityGrenade + insurance null: priority is only ordering; Create already takes nulls.
                 sel.ShowGrenades(null, inv, pos, null);
                 sel.transform.localScale = Vector3.one * Plugin.Cfg.MenuScale.Value;
                 StartFadeIn(sel);
@@ -93,12 +118,14 @@ namespace Aero.Grenade
             }
         }
 
+        /// <summary>Move the highlight one to the right (wraps through the Cancel slot).</summary>
         public static void CycleNext()
         {
             var sel = Selector;
-            if (sel != null && sel.IsShown) sel.SelectPrev();
+            if (sel != null && sel.IsShown) sel.SelectPrev(); // 4.0 method_4: index + 1, identical body
         }
 
+        /// <summary>Take the highlighted grenade (null if Cancel) and close the menu.</summary>
         public static EFT.InventoryLogic.ThrowWeap PickAndClose()
         {
             var sel = Selector;
@@ -108,6 +135,8 @@ namespace Aero.Grenade
             return g;
         }
 
+        /// <summary>Number of grenade entries shown (excludes the trailing Cancel slot).
+        /// Only call while the menu is open (selector cached) — see input-manager flag note.</summary>
         public static int EntryCount
         {
             get
@@ -119,13 +148,16 @@ namespace Aero.Grenade
             }
         }
 
+        /// <summary>Jump the highlight straight to entry <paramref name="index"/> (0-based, left→right),
+        /// take that grenade, and close. Returns null if the index is out of range. Mirrors cycling
+        /// to that entry + picking — used by the number-key shortcuts.</summary>
         public static EFT.InventoryLogic.ThrowWeap SelectIndexAndClose(int index)
         {
             var sel = Selector;
             if (sel == null || !sel.IsShown) return null;
-            if (index < 0 || index >= EntryCount) return null;
+            if (index < 0 || index >= EntryCount) return null;   // past the last grenade / Cancel → ignore
 
-            sel.SelectedGrenadeIndex = index;
+            sel.SelectedGrenadeIndex = index;          // public setter; moves the highlight and is what GetGrenade reads
             var g = sel.GetGrenade();
             sel.Close();
             return g;
@@ -137,13 +169,17 @@ namespace Aero.Grenade
             if (sel != null && sel.IsShown) sel.Close();
         }
 
+        // ── Fade-in (CanvasGroup alpha tween while shown) ─────────────────────────
+
         private static void StartFadeIn(GrenadeSelector sel)
         {
+            
             _fadeGroup = sel.GetComponent<CanvasGroup>() ?? sel.gameObject.AddComponent<CanvasGroup>();
             _fadeGroup.alpha = 0f;
             _fadeStart = Time.unscaledTime;
         }
 
+        /// <summary>Ticked from Plugin.Update — eases the menu's alpha in after Open.</summary>
         public static void TickFade()
         {
             if (_fadeStart < 0f || _fadeGroup == null) return;

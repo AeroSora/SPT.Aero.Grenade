@@ -5,29 +5,39 @@ using UnityEngine;
 
 namespace Aero.Grenade
 {
+    /// <summary>Which grenade-handling animation a speed multiplier applies to.</summary>
     public enum AnimPart { Deploy, PinPull, HighThrow, LowThrow, Holster, UnderhandRepin }
 
+    /// <summary>Which malfunction glow to reuse for the cook flash.</summary>
     public enum CookFlashColor { Red, Green }
 
+    /// <summary>How cooking is shown.</summary>
     public enum CookIndicator
     {
+        /// <summary>The weapon-malfunction glow flashes once per second of the cook.</summary>
         Flash,
-
+        /// <summary>A "Grenade cooked" message and a second-by-second countdown.</summary>
         Text,
-
+        /// <summary>A cook timer at the bottom of the screen.</summary>
         Timer,
         None,
     }
 
+    /// <summary>Enhanced-sequence throw behavior.</summary>
     public enum ThrowMode
     {
+        /// <summary>Stop at ready and wait for input (LMB/RMB/cook).</summary>
         Normal,
-
+        /// <summary>Auto-throw (overhead) the instant the sequence reaches ready.</summary>
         QuickThrow,
-
+        /// <summary>Hold the key through to ready = auto-throw; release before ready = Normal.</summary>
         Hybrid,
     }
 
+    /// <summary>
+    /// Player-facing settings. Defaults are the recommended values, so a fresh install plays as intended.
+    /// Development builds add the trajectory arc and diagnostics.
+    /// </summary>
     public class GrenadeConfig
     {
         private const string S_THROW = "1. Throwing";
@@ -63,6 +73,7 @@ namespace Aero.Grenade
 
         public ConfigEntry<float> ThrowForceMult { get; }
         public ConfigEntry<float> FuseTimeMult { get; }
+
 
         public GrenadeConfig(ConfigFile cfg)
         {
@@ -125,6 +136,7 @@ namespace Aero.Grenade
             return new ConfigDescription(text, range, new ConfigurationManagerAttributes { Order = order });
         }
 
+        /// <summary>Animation speed multiplier for the current mode (hold = enhanced, tap = vanilla).</summary>
         public float Speed(AnimPart part)
         {
             bool enhanced = GrenadeInputManager.EnhancedArmed;
@@ -146,8 +158,10 @@ namespace Aero.Grenade
         }
     }
 
+    /// <summary>Tuning values fixed in this build; they are not exposed as settings.</summary>
     internal static class GrenadeTuning
     {
+        /// <summary>Tap throws ran at 1.0 with the tap draw at 1.2; the ratio keeps that split under one slider.</summary>
         internal const float TapThrowRatio = 1f / 1.2f;
         internal const float UnderhandRepinSpeed = 100f;
         internal const float UnderhandRepinHold = 0.2f;
@@ -164,6 +178,10 @@ namespace Aero.Grenade
         internal const float MenuFadeIn = 0.15f;
     }
 
+    /// <summary>
+    /// Carries values from the settings of earlier versions into the new entries once, then removes the old
+    /// entries (including the removed bounce damping and player-velocity settings).
+    /// </summary>
     internal static class GrenadeConfigMigration
     {
         private static readonly string[] OldSections =

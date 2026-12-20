@@ -5,6 +5,10 @@ using UnityEngine;
 
 namespace Aero.Grenade
 {
+    /// <summary>
+    /// On-screen cook timer (the "Timer" cook indicator) and development-build diagnostics. Verbose calls and their
+    /// arguments are compiled only when AERO_DEV is defined, and the debug overlay exists only in development builds.
+    /// </summary>
     public static class Diagnostics
     {
         private static GUIStyle _cookStyle;
@@ -37,5 +41,6 @@ namespace Aero.Grenade
             GUI.Label(new Rect((Screen.width - w) * 0.5f, Screen.height - 140f, w, h),
                 $"COOKING {GrenadeCook.Elapsed:F1}s", _cookStyle);
         }
+
     }
 }

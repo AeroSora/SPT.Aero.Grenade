@@ -3,6 +3,10 @@ using EFT;
 
 namespace Aero.Grenade
 {
+    /// <summary>
+    /// Fika integration state. <see cref="Active"/> is true only when Fika is installed and Aero.Grenade.Fika.dll started;
+    /// that assembly fills <see cref="SendCook"/>, which stays null otherwise.
+    /// </summary>
     public static class FikaCompat
     {
         public const string FIKA_GUID = "com.fika.core";
@@ -11,6 +15,7 @@ namespace Aero.Grenade
 
         public static bool Active;
 
+        /// <summary>Sends the local player's cook time to the Fika host before a throw.</summary>
         public static Action<Player.BaseGrenadeHandsController, float> SendCook;
     }
 }
