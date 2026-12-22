@@ -16,7 +16,7 @@ namespace Aero.Grenade
     {
         public const string GUID = "aero.grenade";
         public const string NAME = "Aero.Grenade";
-        public const string VERSION = "0.2.0";
+        public const string VERSION = "0.2.1";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }

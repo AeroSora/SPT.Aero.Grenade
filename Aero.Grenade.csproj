@@ -7,7 +7,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>Aero.Grenade</AssemblyName>
     <RootNamespace>Aero.Grenade</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Product>Aero.Grenade</Product>
     <AssemblyTitle>Aero.Grenade</AssemblyTitle>
     <Description>Grenade overhaul for SPT: hold-to-throw, grenade menu, animation speeds, cooking, throw strength and fuse time.</Description>

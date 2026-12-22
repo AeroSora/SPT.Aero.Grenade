@@ -13,10 +13,9 @@ namespace Aero.Grenade
     ///
     /// Why fire it DURING the pull-out (not after ready): the blend source is then the
     /// pull-out pose, so the ready-idle never gets a rendered frame (that was the
-    /// one-frame-of-idle glitch). The pull-out clip keeps playing underneath during the
-    /// blend, so its keyframed completion event still fires and the grenade becomes
-    /// logically ready as normal — keep Deploy End Point fairly late so that event isn't
-    /// cut off.
+    /// one-frame-of-idle glitch) and the hand is still moving. The draw cannot get stuck by
+    /// this: once a state is blended away, the game fires all of its remaining animation
+    /// events at once, the one that completes the draw included.
     ///
     /// State hashes are the grenade Hands-layer states, read from the animator in raid
     /// (shared across grenade types — same controller, different clips). If they
@@ -51,13 +50,14 @@ namespace Aero.Grenade
             // pre-activates the grenade with no held pose to land in → loops. Skip it for these.
             if (GrenadeAnim.NoPin(ctrl)) { _done = false; return; }
 
-            // Fire once per controller instance, on the first frame the operation is Idling (after the
-            // draw's completion event). Never crossfades on clip time during SpawnOperation.
+            // Once per controller instance, near the end of the pull-out and before the grenade is ready.
             if (_done) return;
-            if (!(ctrl.CurrentOperation is Player.GrenadeHandsController.Idling)) return;
-            if (ctrl.IsInventoryOpen()) { _done = true; Diagnostics.Verbose("Pin cut-in skipped: inventory open."); return; }
+            if (ctrl.CurrentOperation is Player.GrenadeHandsController.Idling) return;
 
             var info = anim.GetCurrentAnimatorStateInfo(HandsLayer);
+            if (info.fullPathHash != DeployLastHash) return;
+            if (info.normalizedTime < GrenadeTuning.DeployEndPoint) return;
+            if (ctrl.IsInventoryOpen()) { _done = true; Diagnostics.Verbose("Pin cut-in skipped: inventory open."); return; }
 
             float start = GrenadeTuning.PinPullStartPoint;
             float blend = GrenadeTuning.CutInBlend;
